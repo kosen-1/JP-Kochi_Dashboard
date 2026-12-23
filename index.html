@@ -47,8 +47,9 @@
   .home { border: 2px solid #1d4ed8; padding: 12px; }
   .home.on { border-color: #fbbf24; }
   .home h2 { font-size: 25px; }
+  .home h2 svg { align-self: center; flex: none; pointer-events: none; }
   .home .status { grid-column: 1 / 3; font-size: 16px; min-height: 28px; line-height: 28px; }
-  .logLink { background: none; border-radius: 6px; min-height: 0; padding: 12px 10px; margin: -12px -4px; font-size: 15px; font-weight: 400; color: #8fb4ff; text-decoration: underline; }
+  .logLink { background: none; border-radius: 6px; min-height: 0; padding: 12px 10px; margin: -12px -10px; font-size: 15px; font-weight: 400; color: #8fb4ff; text-decoration: underline; }
   #log { grid-column: 1 / 3; border: 1px solid #2a2a5a; border-radius: 8px; max-height: 166px; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; color: #b0b6e0; font-variant-numeric: tabular-nums; }
   #log p { padding: 6px 10px; line-height: 20px; }
   #log ol { list-style: none; }
@@ -119,7 +120,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23u）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23w）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -127,6 +128,8 @@
   <p class="hint"><strong id="target"></strong> の［Listen］を押すと聞こえます。</p>
   <div id="frame"></div>
 </section>
+
+<template id="beaconMark"><svg width="46" height="27" viewBox="0 0 46 27" role="img" aria-label="QSO One Beacon" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="12"><text x="0" y="11" textLength="46" lengthAdjust="spacingAndGlyphs" fill="#e2e5ff">QSO One</text><text x="0" y="24" textLength="46" lengthAdjust="spacingAndGlyphs" fill="#fbbf24">Beacon</text></svg></template>
 
 <script>
 'use strict';
@@ -256,7 +259,7 @@ ROOMS.forEach(([slug, name], i) => {
   const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
   const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
   const [logLink, logBox] = home ? logParts() : [];
-  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count, ...(home ? [logLink] : [])), ...(home ? [bell, status, logBox] : [status]), btns);
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, ...(home ? [$('beaconMark').content.cloneNode(true)] : []), count, ...(home ? [logLink] : [])), ...(home ? [bell, status, logBox] : [status]), btns);
   cards.set(slug, {card, count, status});
   $(home ? 'home' : 'cards').append(card);
 });
