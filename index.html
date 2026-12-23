@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080818">
+<meta name="description" content="QSO One Beacon の JP-Kochi と日本のルームの発話状況を見るページ（試験運用中）">
+<meta name="robots" content="noindex">
+<title>JP-Kochi Dashboard</title>
+<style>
+  /* 配色は JP-Kochi のページにそろえる */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: #080818; color: #dde0ff; line-height: 1.5; -webkit-text-size-adjust: 100%;
+    padding: env(safe-area-inset-top) 14px calc(8px + env(safe-area-inset-bottom)); }
+  body.listening { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  header, main { max-width: 480px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #2a2a5a; }
+  h1 { font-size: 17px; white-space: nowrap; }
+  #net { font-size: 13px; color: #a5abda; margin-left: auto; white-space: nowrap; }
+  .badge { background: #1d4ed8; color: #fff; font-size: 15px; font-weight: 600; padding: 0 8px; border-radius: 4px; }
+  #net.ok { color: #4ade80; }
+  main { padding-top: 10px; }
+  button, .qso { font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px;
+    display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button:active, .qso:active { filter: brightness(1.25); }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .listen { background: #1d4ed8; }
+  .qso { background: #b45309; }
+  .bell { background: #1c1c46; border: 1px solid #2a2a5a; min-width: 44px; padding: 0; filter: grayscale(1); opacity: .65; }
+  .bell[aria-pressed=true] { filter: none; opacity: 1; border-color: #fcd34d; }
+
+  #notice { position: fixed; z-index: 9; left: 14px; right: 14px; top: calc(44px + env(safe-area-inset-top)); max-width: 452px; margin: 0 auto;
+    background: #2a2210; border: 2px solid #fcd34d; color: #fff; padding: 10px 12px; font-size: 15px; text-align: left; justify-content: flex-start; }
+  #locked { background: #2a2210; border: 1px solid #fcd34d; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+
+  .card { background: #11112e; border: 1px solid #2a2a5a; border-radius: 12px; padding: 9px 12px; margin-bottom: 8px;
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+  .card h2 { font-size: 17px; color: #fff; line-height: 1.3; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+  .card h2 small { font-size: 13px; font-weight: 400; color: #a5abda; white-space: nowrap; }
+  .status { font-size: 14px; color: #a5abda; font-variant-numeric: tabular-nums; }
+  .btns { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 6px; }
+  .on { border-color: #fbbf24; box-shadow: 0 0 14px #fbbf2466; }
+  .on .status { color: #fbbf24; font-weight: 700; }
+  .home { border: 2px solid #1d4ed8; padding: 12px; }
+  .home.on { border-color: #fbbf24; }
+  .home h2 { font-size: 25px; }
+  .home .status { grid-column: 1 / 3; font-size: 18px; }
+  .home .bell { grid-column: 2; grid-row: 1; }
+  .home .btns { grid-row: auto; grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .home .btns > * { min-height: 64px; flex-direction: column; font-size: 25px; line-height: 1.2; }
+  .home .btns span { font-size: 13px; font-weight: 400; }
+  .note { font-size: 13px; color: #b0b6e0; margin-top: 5px; line-height: 1.4; }
+  .info { background: #11112e; border: 1px solid #2a2a5a; border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+  .info a { color: #8fb4ff; display: inline-block; padding: 2px 0; }
+  .info .call { margin-top: 2px; }
+  .info .call b { font-size: 18px; color: #fff; margin-right: 4px; }
+  .info .need, .info .need a { color: #fcd34d; }
+  #usage { margin-top: 12px; margin-bottom: 0; scroll-margin-top: 8px; }
+  #usage h2 { font-size: 15px; color: #c8ccf0; margin-bottom: 2px; }
+  #usage dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: 13px; color: #b0b6e0; }
+  #usage dt { font-weight: 700; color: #fff; }
+  #usage .full { grid-column: 1 / -1; margin-top: -4px; }
+  #usage ol { list-style: none; counter-reset: n; }
+  #usage li { counter-increment: n; position: relative; padding-left: 1.7em; }
+  #usage li + li { margin-top: 4px; }
+  #usage li::before { content: "(" counter(n) ")"; position: absolute; left: 0; }
+  #wakeRow { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+  #wakeRow input { width: 20px; height: 20px; }
+
+  /* 受信画面。小さくしても iframe は残し、音を続ける */
+  #player { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; height: 94svh;
+    display: flex; flex-direction: column; background: #11112e; border: 1px solid #1d4ed8; border-radius: 16px 16px 0 0; overflow: hidden; }
+  #player.min { height: calc(62px + env(safe-area-inset-bottom)); }
+  #player .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+  #player .bar b { flex: 1; }
+  #player .bar button { background: #1c1c46; border: 1px solid #2a2a5a; }
+  #player .hint { flex: none; font-size: 13px; line-height: 1.4; padding: 0 12px 6px; }
+  #player .hint strong { color: #fcd34d; }
+  /* iframe を一覧より長くし、外側の #frame を動かして目的の部屋を見せる */
+  #frame { flex: 1 0 0; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #player.min #frame { flex-basis: 60svh; }
+  #frame iframe { display: block; width: 100%; height: 9000px; border: 0; }
+</style>
+</head>
+<body>
+<header><h1>📡 JP-Kochi Dashboard</h1><span id="net" role="status">接続中…</span><span class="badge">JR5YHK</span></header>
+<button id="notice" role="status" hidden></button>
+<main>
+  <p id="locked" hidden>🔔 画面を一度タップすると、お知らせの音が出るようになります。</p>
+  <div id="home"></div>
+  <section class="info">
+    <p>このルームはDMR無線機に声を届けるために<br><strong class="need"><a href="#usage">DMR IDの登録</a>が必要です。</strong></p>
+    <p class="call"><b>JR5YHK</b> 南国市デジタル通信ハムクラブ<br>DMRデジピーター（438.730MHz）</p>
+  </section>
+  <div id="cards"></div>
+  <label id="wakeRow"><input type="checkbox" id="wake">画面が消えてロックされないようにする。</label>
+  <section class="info" id="usage">
+    <h2>使い方</h2>
+    <dl>
+      <dt>Listen</dt><dd>開いた画面の一覧で「JP-Kochi」の右の「Listen」を押すと聞こえます。登録は不要です。</dd>
+      <dt>QSO</dt><dd>交信するためには：</dd>
+      <dd class="full"><ol>
+        <li>アマチュア無線のコールサインとDMR IDが必要です。<br>DMR IDは、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
+        <li>QSO One アプリとアカウントの登録が必要です。<br><a href="https://apps.apple.com/app/id6826741189">iPhone 版</a>　<a href="https://play.google.com/store/apps/details?id=com.qsoone.qso_one">Android 版</a></li>
+      </ol></dd>
+      <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
+    </dl>
+  </section>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23m）</p>
+</main>
+
+<section id="player" aria-label="受信画面" hidden>
+  <div class="bar"><b>受信画面</b><button id="fold">小さくする</button><button id="stop">終了</button></div>
+  <p class="hint"><strong id="target"></strong> の［Listen］を押すと聞こえます。</p>
+  <div id="frame"></div>
+</section>
+
+<script>
+'use strict';
+const ROOMS = [['r-c37428b9', 'JP-Kochi'], ['place-c-jp', 'Japan 🇯🇵'], ['r-7bad2a17', 'Japan-X'], ['r-d8ec56c3', 'JP-Izumo_Room']];
+const FEED = 'wss://relay.qso1.net/otn/active';      // 部屋ごとの発話状況(局名は含まれない)
+const COUNTS = 'https://qso1.net/api/action';        // 部屋ごとの接続人数(2人以上の部屋だけ)
+const TGIF = 'wss://tgif.network/socket.io/?EIO=3&transport=websocket', TG = 44507, HOME = ROOMS[0][0];
+const QUIET = 60;                                    // この秒数より長く静かだったあとの発話を知らせる
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+let saved = {bells: [], wake: false};
+try { Object.assign(saved, JSON.parse(localStorage.getItem('jpkochi-dash') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('jpkochi-dash', JSON.stringify(saved)); } catch {} };
+
+/* ---------- お知らせ音(ブラウザの制限で、最初のタップのあとに使える) ---------- */
+let audio = null;
+async function unlock() {
+  if (!saved.bells.length) return;
+  if (!audio) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // iPhoneの消音モードでも鳴らす
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    audio.onstatechange = showLocked;
+  }
+  if (audio.state !== 'running') await audio.resume().catch(() => {});
+  showLocked();
+}
+const showLocked = () => { $('locked').hidden = !saved.bells.length || audio?.state === 'running'; };
+document.addEventListener('click', unlock);
+async function beep() {
+  await Promise.race([unlock(), new Promise(r => setTimeout(r, 500))]);
+  if (audio?.state !== 'running') return;
+  [0, .2, .4].forEach(at => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.frequency.value = 1200;
+    g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .15);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .16);
+  });
+}
+let noticeTimer;
+function notice(text, ms) {
+  $('notice').textContent = text;
+  $('notice').hidden = false;
+  clearTimeout(noticeTimer);
+  if (ms) noticeTimer = setTimeout(() => { $('notice').hidden = true; }, ms);
+}
+$('notice').onclick = () => { $('notice').hidden = true; };
+
+/* ---------- 部屋のカード ---------- */
+const cards = new Map();
+ROOMS.forEach(([slug, name], i) => {
+  const home = i === 0;
+  const bell = el('button', {className: 'bell', onclick: () => {
+    saved.bells = saved.bells.includes(slug) ? saved.bells.filter(s => s !== slug) : [...saved.bells, slug];
+    save(); showBell(); showLocked();
+    if (saved.bells.includes(slug)) { beep(); notice(`🔔 ${name} のお知らせを入れました。この音で知らせます。`, 5000); }
+    else notice(`🔕 ${name} のお知らせを切りました。`, 3000);
+  }});
+  bell.setAttribute('aria-label', `${name} の発話を音で知らせる`);
+  const showBell = () => {
+    const on = saved.bells.includes(slug);
+    bell.textContent = on ? '🔔' : '🔕';
+    bell.setAttribute('aria-pressed', String(on));
+  };
+  showBell();
+  const listen = el('button', {className: 'listen', onclick: () => openPlayer(slug, name)}, 'Listen');
+  // iPhoneでは、このリンクから QSO One アプリの部屋が開く。声の回り込みを防ぐため受信は終了する
+  const qso = el('a', {className: 'qso', href: `https://qso1.net/beacon/r/${slug}`, onclick: () => stopPlayer()}, 'QSO');
+  if (home) { listen.append(el('span', {textContent: 'ブラウザで聞く'})); qso.append(el('span', {textContent: 'アプリで交信する'})); }
+  const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
+  const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count), ...(home ? [bell] : []), status, btns);
+  cards.set(slug, {card, count, status});
+  $(home ? 'home' : 'cards').append(card);
+});
+
+/* ---------- 発話状況 ---------- */
+let ready = false, tgReady = false;
+const live = new Map();   // slug → {on, since(発話開始), last(最後の発話)} 時刻はミリ秒
+const ago = sec => sec < 60 ? `${sec}秒前` : sec < 3600 ? `${Math.floor(sec / 60)}分前` : `${Math.floor(sec / 3600)}時間前`;
+
+let tg = null;            // もう一方の配信の発話 {on, since, last, call, stream, seen}
+
+// 部屋の今の状態。JP-Kochi は 2 つの配信のうち、発話中のもの、なければ新しいほう
+function view(slug) {
+  const r = live.get(slug);
+  if (slug !== HOME || !tg) return r;
+  if (!r || tg.on) return tg;
+  return r.on || r.last > tg.last ? r : tg;
+}
+// 状態を変え、静かだった部屋で発話が始まったら知らせる
+function update(slug, change, isNew) {
+  const old = view(slug), now = Date.now();
+  const quiet = !old || (!old.on && now - old.last > QUIET * 1000);
+  change();
+  const cur = view(slug);
+  if (!isNew || !cur?.on || !quiet || !saved.bells.includes(slug)) return;
+  beep();
+  const name = ROOMS.find(([s]) => s === slug)[1];
+  notice(`🔔 ${new Date().toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'})}　${name} で${cur.call ? ` ${cur.call} の` : ''}発話が始まりました`);
+}
+function apply(room, isNew) {
+  if (room?.protocol !== 'beacon' || !cards.has(room.identifier)) return;
+  const now = Date.now();
+  update(room.identifier, () => live.set(room.identifier,
+    {on: !!room.on, since: now - (room.on_s || 0) * 1000, last: now - (room.ago_s || 0) * 1000}), isNew);
+}
+function applyTg(d) {
+  if (Number(d?.talkgroup) !== TG) return;
+  const now = Date.now();
+  if (Number(d.radio_id)) {
+    const same = tg?.on && tg.stream === d.streamid;
+    const call = String(d.callsign || '').trim().slice(0, 12);
+    update(HOME, () => { tg = {on: true, since: same ? tg.since : now, last: now, call, stream: d.streamid, seen: now}; }, true);
+  } else if (tg?.on && tg.stream === d.streamid) tg = {...tg, on: false, last: now};   // radio_id が 0 なら発話の終わり
+}
+function draw() {
+  const now = Date.now();
+  if (tg?.on && now - tg.seen > 200000) tg = {...tg, on: false, last: tg.seen};        // 終わりの知らせが届かなかったとき
+  for (const [slug, c] of cards) {
+    const r = view(slug), known = ready || (slug === HOME && tgReady);
+    c.card.classList.toggle('on', known && !!r?.on);
+    const who = r?.call ? `${r.call} ` : '';
+    const text = !known ? '確認中…' : !r ? '最近の発話なし'
+      : r.on ? `🎙 ${who || '発話中 '}${Math.max(0, Math.floor((now - r.since) / 1000))}秒`
+      : `最後の発話: ${who}${ago(Math.max(0, Math.floor((now - r.last) / 1000)))}`;
+    if (c.status.textContent !== text) c.status.textContent = text;
+  }
+}
+function net() {
+  const ok = ready && tgReady;
+  $('net').textContent = ok ? '● 接続中' : '再接続中…';
+  $('net').classList.toggle('ok', ok);
+}
+
+// 切れたら間隔を広げながらつなぎ直す接続。setup は受信のたびに呼ぶ関数を返す
+function keepSocket(url, setup, onLost) {
+  let ws = null, delay = 5, timer, last = 0;
+  const open = () => {
+    clearTimeout(timer);
+    const me = ws = new WebSocket(url);
+    last = Date.now();
+    const receive = setup(text => { if (me === ws && me.readyState === 1) me.send(text); });
+    me.onmessage = e => { if (me === ws) { last = Date.now(); if (receive(String(e.data))) delay = 5; draw(); } };
+    me.onclose = () => {
+      if (me !== ws) return;
+      onLost(); net(); draw();
+      timer = setTimeout(open, delay * 1000);
+      delay = Math.min(delay * 2, 60);
+    };
+  };
+  open();
+  // スリープ中に切れた接続を張り直す
+  return () => { if (Date.now() - last < 30000) return; const old = ws; ws = null; old?.close(); onLost(); net(); draw(); open(); };
+}
+const parse = text => { try { return JSON.parse(text); } catch { return null; } };
+
+const wakeOne = keepSocket(FEED, () => text => {
+  const m = parse(text);
+  if (m?.t === 'active') { live.clear(); (m.rooms || []).forEach(r => apply(r, false)); ready = true; net(); return true; }
+  if (m?.t === 'active_room') apply(m.room, true);
+}, () => { ready = false; });
+
+let tgPing;
+const wakeTg = keepSocket(TGIF, send => {
+  clearInterval(tgPing);
+  tgPing = setInterval(() => send('2'), 20000);        // socket.io 2 は、こちらから定期的に合図を送る
+  return text => {
+    if (text === '40') send('42["handshake",""]');
+    if (!text.startsWith('42')) return;
+    const [event, data] = parse(text.slice(2)) || [];
+    if (event === 'status' && data == 200) { tgReady = true; net(); return true; }
+    if (event === 'lastheard') applyTg(data);
+  };
+}, () => { tgReady = false; });
+
+/* ---------- 接続人数 ---------- */
+let places = [];   // 人数の多い順
+async function loadCounts() {
+  try {
+    const res = await fetch(COUNTS);
+    if (!res.ok) return;
+    places = (await res.json()).places.filter(p => p.network === 'beacon').sort((a, b) => b.count - a.count);
+    for (const [slug, c] of cards) {
+      const p = places.find(x => x.id === slug);
+      c.count.textContent = p ? `接続 ${p.count}` : '';
+    }
+  } catch {}
+}
+
+/* ---------- 受信画面(QSO One の Web 版を埋め込む) ---------- */
+// 一覧は人数順に並ぶ。qso1.net のページ内は操作できないので、並び順から位置を見積もって動かす
+const LIST_TOP = 382, ROW = 78;
+let current = '', placed = 0;
+function rowTop() {
+  const i = Math.max(0, places.findIndex(p => p.id === current));
+  return LIST_TOP + i * ROW + ROW / 2 - $('frame').clientHeight / 2;
+}
+function showRow() {
+  $('frame').scrollTop = Math.max(0, rowTop());
+  placed = $('frame').scrollTop;
+}
+// 開いた直後は、人数順の更新や読み込みに合わせて置き直す。手で動かしたあとは触らない
+function settle() {
+  const top = $('frame').scrollTop;
+  if ($('frame').firstChild && (Math.abs(top - placed) < 3 || top === 0)) showRow();
+}
+function openPlayer(slug, name) {
+  const url = `https://qso1.net/beacon?room=${slug}`;
+  $('target').textContent = name;
+  const fresh = current !== slug || !$('frame').firstChild;
+  current = slug;
+  if (fresh) $('frame').replaceChildren(el('iframe', {src: url, allow: 'autoplay', title: 'QSO One Beacon の受信画面'}));
+  $('player').hidden = false;
+  document.body.classList.add('listening');
+  fold(false);
+  if (!fresh) return;
+  showRow();
+  $('frame').firstChild.addEventListener('load', settle);
+  loadCounts().then(settle);
+  [500, 1500, 3000].forEach(ms => setTimeout(settle, ms));
+}
+function fold(min) { $('player').classList.toggle('min', min); $('fold').textContent = min ? '広げる' : '小さくする'; }
+function stopPlayer() { $('frame').replaceChildren(); $('player').hidden = true; document.body.classList.remove('listening'); }
+$('fold').onclick = () => fold(!$('player').classList.contains('min'));
+$('stop').onclick = stopPlayer;
+
+/* ---------- 画面が消えてロックされないようにする。 ---------- */
+let lock = null;
+async function keepAwake() {
+  try {
+    if (saved.wake && !document.hidden) lock = await navigator.wakeLock.request('screen');
+    else if (!saved.wake) { await lock?.release(); lock = null; }
+  } catch {}
+}
+$('wakeRow').hidden = !navigator.wakeLock;
+$('wake').checked = saved.wake;
+$('wake').onchange = () => { saved.wake = $('wake').checked; save(); keepAwake(); };
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  keepAwake(); loadCounts(); unlock();
+  wakeOne(); wakeTg();
+});
+loadCounts(); keepAwake(); showLocked();
+setInterval(draw, 1000);
+setInterval(() => { if (!document.hidden) loadCounts(); }, 60000);
+</script>
+</body>
+</html>
