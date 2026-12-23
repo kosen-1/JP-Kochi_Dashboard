@@ -57,6 +57,7 @@
   .info a { color: #8fb4ff; display: inline-block; padding: 2px 0; }
   .info .call { margin-top: 2px; }
   .info .call b { font-size: 18px; color: #fff; margin-right: 4px; }
+  .info .indent { margin-left: 5em; }      /* 「【お願い】」の5文字分 */
   .info .need, .info .need a { color: #fcd34d; }
   #usage { margin-top: 12px; margin-bottom: 0; scroll-margin-top: 8px; }
   #usage h2 { font-size: 15px; color: #c8ccf0; margin-bottom: 2px; }
@@ -92,8 +93,8 @@
   <p id="locked" hidden>🔔 画面を一度タップすると、お知らせの音が出るようになります。</p>
   <div id="home"></div>
   <section class="info">
-    <p>このルームはDMR無線機に声を届けるために<br><strong class="need"><a href="#usage">DMR IDの登録</a>が必要です。</strong></p>
-    <p class="call"><b>JR5YHK</b> 南国市デジタル通信ハムクラブ<br>DMRデジピーター（438.730MHz）</p>
+    <p>【お願い】このルームはDMR無線機に声を届ける<br><span class="indent">ために</span><strong class="need"><a href="#usage">DMR IDの登録</a>が必要です。</strong></p>
+    <p class="call"><b>JR5YHK</b> 南国市デジタル通信ハムクラブ<br><a href="https://digilist.dmrdigi.org/sfr_list/" target="_blank" rel="noopener">DMRデジピーター</a>（438.730MHz）</p>
   </section>
   <div id="cards"></div>
   <label id="wakeRow"><input type="checkbox" id="wake">画面が消えてロックされないようにする。</label>
@@ -109,7 +110,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23n）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23q）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
