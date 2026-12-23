@@ -109,7 +109,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23m）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23n）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -124,6 +124,7 @@ const ROOMS = [['r-c37428b9', 'JP-Kochi'], ['place-c-jp', 'Japan 🇯🇵'], ['r
 const FEED = 'wss://relay.qso1.net/otn/active';      // 部屋ごとの発話状況(局名は含まれない)
 const COUNTS = 'https://qso1.net/api/action';        // 部屋ごとの接続人数(2人以上の部屋だけ)
 const TGIF = 'wss://tgif.network/socket.io/?EIO=3&transport=websocket', TG = 44507, HOME = ROOMS[0][0];
+const CLUB = 'JR5YHK', REPLY = 10;                   // CLUB は自動応答が多いので、この秒数以内に直前に話した局も表示する
 const QUIET = 60;                                    // この秒数より長く静かだったあとの発話を知らせる
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -205,7 +206,7 @@ function view(slug) {
   const r = live.get(slug);
   if (slug !== HOME || !tg) return r;
   if (!r || tg.on) return tg;
-  return r.on || r.last > tg.last ? r : tg;
+  return r.on || r.last > tg.last + 10000 ? r : tg;    // ほぼ同時なら、コールサインのあるほう
 }
 // 状態を変え、静かだった部屋で発話が始まったら知らせる
 function update(slug, change, isNew) {
@@ -230,7 +231,8 @@ function applyTg(d) {
   if (Number(d.radio_id)) {
     const same = tg?.on && tg.stream === d.streamid;
     const call = String(d.callsign || '').trim().slice(0, 12);
-    update(HOME, () => { tg = {on: true, since: same ? tg.since : now, last: now, call, stream: d.streamid, seen: now}; }, true);
+    const before = call !== CLUB || !tg || now - tg.last > REPLY * 1000 ? '' : tg.call === CLUB ? tg.before : tg.call;
+    update(HOME, () => { tg = {before, on: true, since: same ? tg.since : now, last: now, call, stream: d.streamid, seen: now}; }, true);
   } else if (tg?.on && tg.stream === d.streamid) tg = {...tg, on: false, last: now};   // radio_id が 0 なら発話の終わり
 }
 function draw() {
@@ -242,7 +244,7 @@ function draw() {
     const who = r?.call ? `${r.call} ` : '';
     const text = !known ? '確認中…' : !r ? '最近の発話なし'
       : r.on ? `🎙 ${who || '発話中 '}${Math.max(0, Math.floor((now - r.since) / 1000))}秒`
-      : `最後の発話: ${who}${ago(Math.max(0, Math.floor((now - r.last) / 1000)))}`;
+      : `最後の発話: ${r.before ? `${r.before} → ` : ''}${who}${ago(Math.max(0, Math.floor((now - r.last) / 1000)))}`;
     if (c.status.textContent !== text) c.status.textContent = text;
   }
 }
