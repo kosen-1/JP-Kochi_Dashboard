@@ -47,7 +47,17 @@
   .home { border: 2px solid #1d4ed8; padding: 12px; }
   .home.on { border-color: #fbbf24; }
   .home h2 { font-size: 25px; }
-  .home .status { grid-column: 1 / 3; font-size: 18px; }
+  .home .status { grid-column: 1 / 3; }
+  .home .status { display: flex; justify-content: space-between; gap: 6px; background: none; border-radius: 6px; padding: 0; min-height: 32px; font-size: 16px; font-weight: 400; text-align: left; }
+  .home .status::after { content: "▼"; font-size: 12px; color: #8fb4ff; }
+  .home .status[aria-expanded=true]::after { content: "▲"; }
+  #log { grid-column: 1 / 3; border: 1px solid #2a2a5a; border-radius: 8px; max-height: 166px; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; color: #b0b6e0; font-variant-numeric: tabular-nums; }
+  #log p { padding: 6px 10px; line-height: 20px; }
+  #log ol { list-style: none; }
+  #log li { display: flex; gap: 10px; padding: 6px 10px; line-height: 20px; border-top: 1px solid #1f1f48; }
+  #log li:first-child { border-top: 0; }
+  #log b { flex: 1; color: #fff; }
+  #log b.none { color: #8d93c0; font-weight: 400; }
   .home .bell { grid-column: 2; grid-row: 1; }
   .home .btns { grid-row: auto; grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
   .home .btns > * { min-height: 64px; flex-direction: column; font-size: 25px; line-height: 1.2; }
@@ -111,7 +121,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23s）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23t）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -168,6 +178,61 @@ function notice(text, ms) {
 }
 $('notice').onclick = () => { $('notice').hidden = true; };
 
+/* ---------- 発話の履歴(JP-Kochi だけ。このスマホに保存) ---------- */
+const LOG_KEY = 'jpkochi-dash-log', LOG_MAX = 10, KERCHUNK = 5000;   // KERCHUNK ミリ秒以下の発話は、直後の自動応答と1件にまとめる
+let log = [];             // 新しい順 {start, end, sec(不明なら null), call, before}
+function loadLog() {
+  try {
+    const a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    if (Array.isArray(a)) log = a.filter(e => e && Number.isFinite(e.start) && Number.isFinite(e.end)).slice(0, LOG_MAX);
+  } catch {}
+}
+function logParts(status) {
+  const box = el('div', {id: 'log', hidden: true, tabIndex: 0});
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', '発話の履歴');
+  const toggle = el('button', {className: 'status', onclick: () => {
+    box.hidden = !box.hidden;
+    toggle.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) { loadLog(); drawLog(); box.scrollTop = 0; }
+  }}, status);
+  toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', 'log');
+  return [toggle, box];
+}
+function drawLog() {
+  const today = new Date().toDateString();
+  const when = t => {
+    const d = new Date(t), hm = d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
+    return d.toDateString() === today ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+  };
+  $('log').replaceChildren(log.length ? el('ol', {}, ...log.map(e => el('li', {},
+    el('span', {textContent: when(e.start)}),
+    el('b', {className: e.call ? '' : 'none', textContent: e.call ? `${e.before ? `${e.before} → ` : ''}${e.call}` : '（局名なし）'}),
+    el('span', {textContent: !Number.isFinite(e.sec) ? '' : e.sec < 1 ? '1秒未満' : e.sec < 60 ? `${e.sec}秒` : `${Math.floor(e.sec / 60)}分${e.sec % 60}秒`}))))
+    : el('p', {textContent: 'まだ発話の記録はありません。このページを開いている間の発話を記録します。'}));
+}
+function addLog(start, end, call = '', before = '', timed = true) {
+  loadLog();              // 別のタブで記録した分も含める
+  const near = (e, ms) => e.start <= end + ms && e.end >= start - ms;
+  const sec = timed ? Math.max(0, Math.round((end - start) / 1000)) : null;
+  if (call) {
+    if (log.some(e => e.call === call && Math.abs(e.end - end) < 1000)) return;
+    log = log.filter(e => e.call || !near(e, 5000));       // 同じ発話がもう一方の配信からも来ていたら、局名のあるほうを残す
+    const top = log[0];
+    if (before && top && start - top.end <= REPLY * 1000) {
+      if (top.call === before && !top.before && top.end - top.start <= KERCHUNK) { log.shift(); start = top.start; }
+      else if (top.call === call && top.before === before) { top.end = end; top.sec += sec; call = ''; }
+      else before = '';
+    } else before = '';
+    if (call) log.unshift({start, end, sec, call, before});
+  } else {
+    if (log.some(e => near(e, e.call || !timed ? 5000 : 0))) return;
+    log.unshift({start, end, sec, call, before: ''});
+  }
+  log = log.sort((a, b) => b.end - a.end).slice(0, LOG_MAX);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch {}
+  if (!$('log').hidden) drawLog();
+}
+
 /* ---------- 部屋のカード ---------- */
 const cards = new Map();
 ROOMS.forEach(([slug, name], i) => {
@@ -189,9 +254,9 @@ ROOMS.forEach(([slug, name], i) => {
   // iPhoneでは、このリンクから QSO One アプリの部屋が開く。声の回り込みを防ぐため受信は終了する
   const qso = el('a', {className: 'qso', href: `https://qso1.net/beacon/r/${slug}`, onclick: () => stopPlayer()}, 'QSO');
   if (home) { listen.append(el('span', {textContent: 'ブラウザで聞く'})); qso.append(el('span', {textContent: 'アプリで交信する'})); }
-  const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
+  const count = el('small'), status = el(home ? 'span' : 'div', {className: home ? '' : 'status', textContent: '確認中…'});
   const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
-  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count), ...(home ? [bell] : []), status, btns);
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count), ...(home ? [bell, ...logParts(status)] : [status]), btns);
   cards.set(slug, {card, count, status});
   $(home ? 'home' : 'cards').append(card);
 });
@@ -223,23 +288,31 @@ function update(slug, change, isNew) {
 }
 function apply(room, isNew) {
   if (room?.protocol !== 'beacon' || !cards.has(room.identifier)) return;
-  const now = Date.now();
+  const now = Date.now(), old = live.get(room.identifier);
   update(room.identifier, () => live.set(room.identifier,
     {on: !!room.on, since: now - (room.on_s || 0) * 1000, last: now - (room.ago_s || 0) * 1000}), isNew);
+  if (room.identifier !== HOME || room.on) return;
+  const {last} = live.get(HOME);
+  if (old?.on) addLog(old.since, Math.max(old.since, last)); else if (!isNew) addLog(last, last, '', '', false);
+}
+function endTg(at) {
+  tg = {...tg, on: false, last: at};
+  addLog(tg.since, at, tg.call, tg.before);
 }
 function applyTg(d) {
   if (Number(d?.talkgroup) !== TG) return;
   const now = Date.now();
   if (Number(d.radio_id)) {
-    const same = tg?.on && tg.stream === d.streamid;
-    const call = String(d.callsign || '').trim().slice(0, 12);
+    const call = String(d.callsign || '').trim().slice(0, 12) || (tg?.on && tg.stream === d.streamid ? tg.call : '');
+    const same = tg?.on && tg.stream === d.streamid && tg.call === call;
+    if (tg?.on && !same) endTg(tg.seen);                                               // 終わりの知らせなしで次の局に代わったとき
     const before = call !== CLUB || !tg || now - tg.last > REPLY * 1000 ? '' : tg.call === CLUB ? tg.before : tg.call;
     update(HOME, () => { tg = {before, on: true, since: same ? tg.since : now, last: now, call, stream: d.streamid, seen: now}; }, true);
-  } else if (tg?.on && tg.stream === d.streamid) tg = {...tg, on: false, last: now};   // radio_id が 0 なら発話の終わり
+  } else if (tg?.on && tg.stream === d.streamid) endTg(now);   // radio_id が 0 なら発話の終わり
 }
 function draw() {
   const now = Date.now();
-  if (tg?.on && now - tg.seen > 200000) tg = {...tg, on: false, last: tg.seen};        // 終わりの知らせが届かなかったとき
+  if (tg?.on && now - tg.seen > 200000) endTg(tg.seen);        // 終わりの知らせが届かなかったとき
   for (const [slug, c] of cards) {
     const r = view(slug), known = ready || (slug === HOME && tgReady);
     c.card.classList.toggle('on', known && !!r?.on);
