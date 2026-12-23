@@ -47,10 +47,8 @@
   .home { border: 2px solid #1d4ed8; padding: 12px; }
   .home.on { border-color: #fbbf24; }
   .home h2 { font-size: 25px; }
-  .home .status { grid-column: 1 / 3; }
-  .home .status { display: flex; justify-content: space-between; gap: 6px; background: none; border-radius: 6px; padding: 0; min-height: 32px; font-size: 16px; font-weight: 400; text-align: left; }
-  .home .status::after { content: "▼"; font-size: 12px; color: #8fb4ff; }
-  .home .status[aria-expanded=true]::after { content: "▲"; }
+  .home .status { grid-column: 1 / 3; font-size: 16px; min-height: 28px; line-height: 28px; }
+  .logLink { background: none; border-radius: 6px; min-height: 0; padding: 12px 10px; margin: -12px -4px; font-size: 15px; font-weight: 400; color: #8fb4ff; text-decoration: underline; }
   #log { grid-column: 1 / 3; border: 1px solid #2a2a5a; border-radius: 8px; max-height: 166px; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; color: #b0b6e0; font-variant-numeric: tabular-nums; }
   #log p { padding: 6px 10px; line-height: 20px; }
   #log ol { list-style: none; }
@@ -121,7 +119,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23t）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23u）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -187,14 +185,15 @@ function loadLog() {
     if (Array.isArray(a)) log = a.filter(e => e && Number.isFinite(e.start) && Number.isFinite(e.end)).slice(0, LOG_MAX);
   } catch {}
 }
-function logParts(status) {
+function logParts() {
   const box = el('div', {id: 'log', hidden: true, tabIndex: 0});
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', '発話の履歴');
-  const toggle = el('button', {className: 'status', onclick: () => {
+  const toggle = el('button', {className: 'logLink', textContent: '履歴', onclick: () => {
     box.hidden = !box.hidden;
     toggle.setAttribute('aria-expanded', String(!box.hidden));
     if (!box.hidden) { loadLog(); drawLog(); box.scrollTop = 0; }
-  }}, status);
+  }});
+  toggle.setAttribute('aria-label', '発話の履歴');
   toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', 'log');
   return [toggle, box];
 }
@@ -254,9 +253,10 @@ ROOMS.forEach(([slug, name], i) => {
   // iPhoneでは、このリンクから QSO One アプリの部屋が開く。声の回り込みを防ぐため受信は終了する
   const qso = el('a', {className: 'qso', href: `https://qso1.net/beacon/r/${slug}`, onclick: () => stopPlayer()}, 'QSO');
   if (home) { listen.append(el('span', {textContent: 'ブラウザで聞く'})); qso.append(el('span', {textContent: 'アプリで交信する'})); }
-  const count = el('small'), status = el(home ? 'span' : 'div', {className: home ? '' : 'status', textContent: '確認中…'});
+  const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
   const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
-  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count), ...(home ? [bell, ...logParts(status)] : [status]), btns);
+  const [logLink, logBox] = home ? logParts() : [];
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, count, ...(home ? [logLink] : [])), ...(home ? [bell, status, logBox] : [status]), btns);
   cards.set(slug, {card, count, status});
   $(home ? 'home' : 'cards').append(card);
 });
