@@ -120,7 +120,7 @@
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-23y）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-24a）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -180,7 +180,7 @@ function notice(text, ms) {
 $('notice').onclick = () => { $('notice').hidden = true; };
 
 /* ---------- 発話の履歴(JP-Kochi だけ。このスマホに保存) ---------- */
-const LOG_KEY = 'jpkochi-dash-log', LOG_MAX = 10, KERCHUNK = 5000;   // KERCHUNK ミリ秒以下の発話は、直後の自動応答と1件にまとめる
+const LOG_KEY = 'jpkochi-dash-log', LOG_MAX = 30, KERCHUNK = 5000;   // KERCHUNK ミリ秒以下の発話は、直後の自動応答と1件にまとめる
 let log = [];             // 新しい順 {start, end, sec(不明なら null), call, before}
 function loadLog() {
   try {
