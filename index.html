@@ -77,7 +77,10 @@
   #usage { margin-top: 12px; margin-bottom: 0; scroll-margin-top: 8px; }
   #usage h2 { font-size: 15px; color: #c8ccf0; margin-bottom: 2px; }
   #usage dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: 13px; color: #b0b6e0; }
-  #usage dt { font-weight: 700; color: #fff; }
+  #usage dt { font-weight: 700; color: #fff; white-space: nowrap; }
+  #usage .arrow { margin-left: 7px; }
+  #usage .white { color: #fff; }
+  .note a { color: #8fb4ff; }
   #usage .full { grid-column: 1 / -1; margin-top: -4px; }
   #usage ol { list-style: none; counter-reset: n; }
   #usage li { counter-increment: n; position: relative; padding-left: 1.7em; }
@@ -109,7 +112,7 @@
   <p id="locked" hidden>🔔 画面を一度タップすると、お知らせの音が出るようになります。</p>
   <div id="home"></div>
   <section class="info">
-    <p>【お願い】このルームはDMR無線機に声を届ける<br><span class="indent">ために</span><strong class="need"><a href="#usage">DMR IDの登録</a>が必要です。</strong></p>
+    <p>【お願い】このルームはDMR無線機に声を届ける<br><span class="indent">ために</span><strong class="need"><a href="#usage">DMR IDの登録</a></strong>が必要です。</p>
     <p class="call"><b>JR5YHK</b> 南国市デジタル通信ハムクラブ<br><a href="https://digilist.dmrdigi.org/sfr_list/" target="_blank" rel="noopener">DMRデジピーター</a>（438.730MHz）<span class="place">高知県南国市</span></p>
   </section>
   <div id="cards"></div>
@@ -120,13 +123,13 @@
       <dt>Listen</dt><dd>開いた画面の一覧で「JP-Kochi」の右の「Listen」を押すと聞こえます。登録は不要です。</dd>
       <dt>QSO</dt><dd>交信するためには：</dd>
       <dd class="full"><ol>
-        <li>アマチュア無線のコールサインと<strong class="need">DMR ID</strong>が必要です。<br><strong class="need">DMR ID</strong>は、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
-        <li>QSO One アプリとアカウントの登録が必要です。<br><a href="https://apps.apple.com/app/id6826741189">iPhone 版</a>　<a href="https://play.google.com/store/apps/details?id=com.qsoone.qso_one">Android 版</a></li>
+        <li>アマチュア無線の<span class="white">コールサイン</span>と<strong class="need">DMR IDの登録</strong>が必要です。<br><strong class="need">DMR ID</strong>は、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
+        <li><strong class="need"><a href="https://qso1.net" target="_blank" rel="noopener">QSO One</a></strong> アプリとその<span class="white">アカウントの登録</span>が<span class="place">必要です。</span><br><a href="https://apps.apple.com/app/id6826741189">iPhone 版</a>　<a href="https://play.google.com/store/apps/details?id=com.qsoone.qso_one">Android 版</a>　<a href="https://apps.apple.com/app/id6826741189">Mac 版</a>　<a href="https://apps.microsoft.com/detail/9NRWFPGK3L3W">Windows 版</a></li>
       </ol></dd>
-      <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
+      <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-27b）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-27n）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
