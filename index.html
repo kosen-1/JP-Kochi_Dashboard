@@ -46,11 +46,16 @@
   .on .status { color: #fbbf24; font-weight: 700; }
   .home { border: 2px solid #1d4ed8; padding: 12px; }
   .home.on { border-color: #fbbf24; }
-  .home h2 { font-size: 25px; }
+  .home h2 { font-size: clamp(21px, calc(21px + (100vw - 375px) * .2), 25px); column-gap: 5px; }   /* 幅375でも「検索」までを1行に収める */
   .home h2 svg { align-self: center; flex: none; pointer-events: none; }
   .home .status { grid-column: 1 / 3; font-size: 16px; min-height: 28px; line-height: 28px; }
-  .logLink { background: none; border-radius: 6px; min-height: 0; padding: 12px 10px; margin: -12px -10px; font-size: 15px; font-weight: 400; color: #8fb4ff; text-decoration: underline; }
+  .links { display: inline-flex; gap: 10px; white-space: nowrap; }
+  .logLink { background: none; border-radius: 6px; min-height: 0; padding: 12px 5px; margin: -12px -5px; font-size: 14px; font-weight: 400; color: #8fb4ff; text-decoration: underline; }
   #log { grid-column: 1 / 3; margin-top: 8px; border: 1px solid #2a2a5a; border-radius: 8px; max-height: 166px; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; color: #b0b6e0; font-variant-numeric: tabular-nums; }
+  #find { grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; color: #b0b6e0; }
+  #find[hidden] { display: none; }
+  #find input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font: inherit; font-size: 16px; color: #fff; background: #0a0a1f; border: 1px solid #4a4a8a; border-radius: 8px; }   /* 16px 未満だと iPhone が画面を拡大する */
+  #find span { white-space: nowrap; }
   #log p { padding: 6px 10px; line-height: 20px; }
   #log ol { list-style: none; }
   #log li { display: flex; gap: 10px; padding: 6px 10px; line-height: 20px; border-top: 1px solid #1f1f48; }
@@ -77,6 +82,7 @@
   #usage ol { list-style: none; counter-reset: n; }
   #usage li { counter-increment: n; position: relative; padding-left: 1.7em; }
   #usage li + li { margin-top: 4px; }
+  #usage li:first-child { letter-spacing: -0.02em; }   /* 太字の分、行末の1文字だけが次の行に落ちるのを防ぐ */
   #usage li::before { content: "(" counter(n) ")"; position: absolute; left: 0; }
   #wakeRow { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
   #wakeRow input { width: 20px; height: 20px; }
@@ -114,13 +120,13 @@
       <dt>Listen</dt><dd>開いた画面の一覧で「JP-Kochi」の右の「Listen」を押すと聞こえます。登録は不要です。</dd>
       <dt>QSO</dt><dd>交信するためには：</dd>
       <dd class="full"><ol>
-        <li>アマチュア無線のコールサインとDMR IDが必要です。<br>DMR IDは、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
+        <li>アマチュア無線のコールサインと<strong class="need">DMR ID</strong>が必要です。<br><strong class="need">DMR ID</strong>は、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
         <li>QSO One アプリとアカウントの登録が必要です。<br><a href="https://apps.apple.com/app/id6826741189">iPhone 版</a>　<a href="https://play.google.com/store/apps/details?id=com.qsoone.qso_one">Android 版</a></li>
       </ol></dd>
       <dt>🔔</dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-24a）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は JL1LBI さんの BD PRO を参考にしました。（版 12-27b）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -180,7 +186,7 @@ function notice(text, ms) {
 $('notice').onclick = () => { $('notice').hidden = true; };
 
 /* ---------- 発話の履歴(JP-Kochi だけ。このスマホに保存) ---------- */
-const LOG_KEY = 'jpkochi-dash-log', LOG_MAX = 30, KERCHUNK = 5000;   // KERCHUNK ミリ秒以下の発話は、直後の自動応答と1件にまとめる
+const LOG_KEY = 'jpkochi-dash-log', LOG_MAX = 1000, KERCHUNK = 5000;   // KERCHUNK ミリ秒以下の発話は、直後の自動応答と1件にまとめる
 let log = [];             // 新しい順 {start, end, sec(不明なら null), call, before}
 function loadLog() {
   try {
@@ -191,14 +197,27 @@ function loadLog() {
 function logParts() {
   const box = el('div', {id: 'log', hidden: true, tabIndex: 0});
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', '発話の履歴');
-  const toggle = el('button', {className: 'logLink', textContent: '履歴', onclick: () => {
-    box.hidden = !box.hidden;
-    toggle.setAttribute('aria-expanded', String(!box.hidden));
-    if (!box.hidden) { loadLog(); drawLog(); box.scrollTop = 0; }
-  }});
-  toggle.setAttribute('aria-label', '発話の履歴');
-  toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', 'log');
-  return [toggle, box];
+  const word = el('input', {id: 'word', type: 'text', placeholder: 'コールサインの一部', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search',
+    oninput: () => { drawLog(); box.scrollTop = 0; }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) word.blur(); }});
+  word.setAttribute('aria-label', 'コールサインの一部で検索'); word.setAttribute('autocapitalize', 'characters');
+  const hits = el('span', {id: 'hits'}); hits.setAttribute('role', 'status');
+  const find = el('div', {id: 'find', hidden: true}, word, hits);
+  const link = (text, label, ids) => {
+    const b = el('button', {className: 'logLink', textContent: text});
+    b.setAttribute('aria-label', label); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', ids);
+    return b;
+  };
+  const list = link('履歴', '発話の履歴', 'log'), search = link('検索', '履歴をコールサインで検索', 'find log');
+  const show = (open, searching) => {      // 検索欄を閉じたら、絞り込みも解く
+    box.hidden = !open; find.hidden = !searching;
+    if (!searching) word.value = '';
+    list.setAttribute('aria-expanded', String(open)); search.setAttribute('aria-expanded', String(searching));
+    if (open) { loadLog(); drawLog(); box.scrollTop = 0; }
+    if (searching) word.focus();
+  };
+  list.onclick = () => show(box.hidden, false);
+  search.onclick = () => show(true, find.hidden);
+  return [[el('span', {className: 'links'}, list, search)], [find, box]];
 }
 function drawLog() {
   const today = new Date().toDateString();
@@ -206,11 +225,14 @@ function drawLog() {
     const d = new Date(t), hm = d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
     return d.toDateString() === today ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   };
-  $('log').replaceChildren(log.length ? el('ol', {}, ...log.map(e => el('li', {},
+  const word = $('word').value.normalize('NFKC').replace(/\s/g, '').toUpperCase();      // 全角や小文字で入れても探せるようにする
+  const rows = word ? log.filter(e => [e.before, e.call].some(c => String(c || '').toUpperCase().includes(word))) : log;
+  $('hits').textContent = `${rows.length}件`;
+  $('log').replaceChildren(rows.length ? el('ol', {}, ...rows.map(e => el('li', {},
     el('span', {textContent: when(e.start)}),
     el('b', {className: e.call ? '' : 'none', textContent: e.call ? `${e.before ? `${e.before} → ` : ''}${e.call}` : '（局名なし）'}),
     el('span', {textContent: !Number.isFinite(e.sec) ? '' : e.sec < 1 ? '1秒未満' : e.sec < 60 ? `${e.sec}秒` : `${Math.floor(e.sec / 60)}分${e.sec % 60}秒`}))))
-    : el('p', {textContent: 'まだ発話の記録はありません。このページを開いている間の発話を記録します。'}));
+    : el('p', {textContent: word && log.length ? `「${word}」を含む記録はありません。` : 'まだ発話の記録はありません。このページを開いている間の発話を記録します。'}));
 }
 function addLog(start, end, call = '', before = '', timed = true) {
   loadLog();              // 別のタブで記録した分も含める
@@ -258,8 +280,8 @@ ROOMS.forEach(([slug, name], i) => {
   if (home) { listen.append(el('span', {textContent: 'ブラウザで聞く'})); qso.append(el('span', {textContent: 'アプリで交信する'})); }
   const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
   const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
-  const [logLink, logBox] = home ? logParts() : [];
-  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, ...(home ? [$('beaconMark').content.cloneNode(true)] : []), count, ...(home ? [logLink] : [])), ...(home ? [bell, status] : [status]), btns, ...(home ? [logBox] : []));
+  const [logLinks, logBoxes] = home ? logParts() : [[], []];
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, ...(home ? [$('beaconMark').content.cloneNode(true)] : []), count, ...logLinks), ...(home ? [bell, status] : [status]), btns, ...logBoxes);
   cards.set(slug, {card, count, status});
   $(home ? 'home' : 'cards').append(card);
 });
