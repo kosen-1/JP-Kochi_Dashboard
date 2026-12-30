@@ -87,8 +87,8 @@
   #usage li + li { margin-top: 4px; }
   #usage li:first-child { letter-spacing: -0.02em; }   /* 太字の分、行末の1文字だけが次の行に落ちるのを防ぐ */
   #usage li::before { content: "(" counter(n) ")"; position: absolute; left: 0; }
-  #wakeRow { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
-  #wakeRow input { width: 20px; height: 20px; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+  .check input { width: 20px; height: 20px; }
 
   /* 受信画面。小さくしても iframe は残し、音を続ける */
   #player { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; height: 94svh;
@@ -116,7 +116,9 @@
     <p class="call"><b>JR5YHK</b> 南国市デジタル通信ハムクラブ<br><a href="https://digilist.dmrdigi.org/sfr_list/" target="_blank" rel="noopener">DMRデジピーター</a>（438.730MHz）<span class="place">高知県南国市</span></p>
   </section>
   <div id="cards"></div>
-  <label id="wakeRow"><input type="checkbox" id="wake">画面が消えてロックされないようにする。</label>
+  <label class="check" id="wakeRow"><input type="checkbox" id="wake">画面が消えてロックされないようにする。</label>
+  <label class="check" id="voiceRow"><input type="checkbox" id="voice">発話の開始を声で知らせる。</label>
+  <label class="check"><input type="checkbox" id="calm" checked>60秒静かだったあとの発話を知らせる。</label>
   <section class="info" id="usage">
     <h2>使い方</h2>
     <dl>
@@ -126,10 +128,10 @@
         <li>アマチュア無線の<span class="white">コールサイン</span>と<strong class="need">DMR ID</strong>が<span class="place">必要です。</span><br><strong class="need">DMR ID</strong>は、<a href="https://radioid.net" target="_blank" rel="noopener">https://radioid.net</a> から取得できます。</li>
         <li><span class="white"><a href="https://qso1.net" target="_blank" rel="noopener">QSO One</a></span> アプリとその<span class="white">アカウントの登録</span>が<span class="place">必要です。</span><br><a href="https://apps.apple.com/app/id6826741189">iPhone 版</a>　<a href="https://play.google.com/store/apps/details?id=com.qsoone.qso_one">Android 版</a>　<a href="https://apps.apple.com/app/id6826741189">Mac 版</a>　<a href="https://apps.microsoft.com/detail/9NRWFPGK3L3W">Windows 版</a></li>
       </ol></dd>
-      <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で1分以上静かだったあとに発話が始まったとき、音と表示で知らせます。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
+      <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で60秒以上静かだったあとに発話が始まったとき、音と表示で知らせます。「60秒静かだったあとの発話を知らせる。」のチェックを外すと、発話のたびに知らせます。「発話の開始を声で知らせる。」を入れると、声でも知らせます（Listen で聞いている間は、音と表示だけです）。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-27o）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-30c）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -151,13 +153,14 @@ const QUIET = 60;                                    // この秒数より長く
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
-let saved = {bells: [], wake: false};
+let saved = {bells: [], wake: false, voice: false, calm: true};     // calm: 静かだったあとの発話だけを知らせる(切なら発話のたび)
 try { Object.assign(saved, JSON.parse(localStorage.getItem('jpkochi-dash') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('jpkochi-dash', JSON.stringify(saved)); } catch {} };
 
 /* ---------- お知らせ音(ブラウザの制限で、最初のタップのあとに使える) ---------- */
 let audio = null;
 async function unlock() {
+  unlockVoice();
   if (!saved.bells.length) return;
   if (!audio) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // iPhoneの消音モードでも鳴らす
@@ -179,6 +182,38 @@ async function beep() {
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .16);
   });
 }
+
+/* ---------- 声のお知らせ(スマホの読み上げ機能を使う。Listen で聞いている間は読み上げない) ---------- */
+const synth = window.speechSynthesis;
+const SAY_ROOM = ['ジェーピー高知', 'ジャパン', 'ジャパンエックス', 'ジェーピー出雲ルーム'];      // ROOMS と同じ順
+const SAY = Object.fromEntries('Aエー Bビー Cシー Dディー Eイー Fエフ Gジー Hエイチ Iアイ Jジェー Kケー Lエル Mエム Nエヌ Oオー Pピー Qキュー Rアール Sエス Tティー Uユー Vブイ Wダブリュー Xエックス Yワイ Zゼット 0ゼロ 1ワン 2ツー 3スリー 4フォー 5ファイブ 6シックス 7セブン 8エイト 9ナイン /スラッシュ'
+  .split(' ').map(w => [w[0], w.slice(1)]));
+let voiceReady = false, voiceTimer, utter;            // utter は、読み上げの途中で消されないように持っておく
+const listening = () => !$('player').hidden;
+function speak(text, volume = 1) {
+  if (!synth) return;
+  synth.cancel();
+  utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'ja-JP'; utter.volume = volume;
+  utter.voice = synth.getVoices().find(v => /^ja/i.test(v.lang)) || null;
+  synth.speak(utter);
+}
+function unlockVoice() {                              // iPhone では、タップの中で一度使うと、あとで自動でも読み上げられる
+  if (!synth || voiceReady || !saved.voice) return;
+  voiceReady = true;
+  speak('。', 0);
+}
+function sayStart(slug) {                             // お知らせ音のあとに読む。その間に分かったコールサインも入れる
+  clearTimeout(voiceTimer);
+  if (!saved.voice) return;
+  voiceTimer = setTimeout(() => {
+    if (!saved.voice || listening()) return;
+    const call = [...(view(slug)?.call || '').toUpperCase()].map(c => SAY[c] || '').join(' ').trim();
+    speak(`${SAY_ROOM[ROOMS.findIndex(([s]) => s === slug)]}で、${call ? `${call} の` : ''}発話が始まりました`);
+  }, 900);
+}
+function hush() { clearTimeout(voiceTimer); synth?.cancel(); }
+
 let noticeTimer;
 function notice(text, ms) {
   $('notice').textContent = text;
@@ -306,11 +341,13 @@ function view(slug) {
 // 状態を変え、静かだった部屋で発話が始まったら知らせる
 function update(slug, change, isNew) {
   const old = view(slug), now = Date.now();
-  const quiet = !old || (!old.on && now - old.last > QUIET * 1000);
   change();
   const cur = view(slug);
+  // 発話のたびに知らせるときも、2 つの配信から届いた同じ発話は 1 回だけにする
+  const gap = saved.calm ? QUIET : slug === HOME && !(old?.call && cur?.call) ? 5 : 0;
+  const quiet = !old || (!old.on && now - old.last >= gap * 1000 && (saved.calm || !cur?.before));   // before があれば自動応答
   if (!isNew || !cur?.on || !quiet || !saved.bells.includes(slug)) return;
-  beep();
+  beep(); sayStart(slug);
   const name = ROOMS.find(([s]) => s === slug)[1];
   notice(`🔔 ${new Date().toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'})}　${name} で${cur.call ? ` ${cur.call} の` : ''}発話が始まりました`);
 }
@@ -436,6 +473,7 @@ function openPlayer(slug, name) {
   current = slug;
   if (fresh) $('frame').replaceChildren(el('iframe', {src: url, allow: 'autoplay', title: 'QSO One Beacon の受信画面'}));
   $('player').hidden = false;
+  hush();
   document.body.classList.add('listening');
   fold(false);
   if (!fresh) return;
@@ -457,9 +495,23 @@ async function keepAwake() {
     else if (!saved.wake) { await lock?.release(); lock = null; }
   } catch {}
 }
+// 開き直した直後は断られることがあるので、働いていなければタップのたびに入れ直す
+['click', 'touchend'].forEach(type => document.addEventListener(type, () => { if (saved.wake && (!lock || lock.released)) keepAwake(); }, {passive: true}));
 $('wakeRow').hidden = !navigator.wakeLock;
 $('wake').checked = saved.wake;
 $('wake').onchange = () => { saved.wake = $('wake').checked; save(); keepAwake(); };
+
+$('calm').checked = saved.calm;
+$('calm').onchange = () => { saved.calm = $('calm').checked; save(); };
+$('voiceRow').hidden = !synth;
+$('voice').checked = saved.voice;
+$('voice').onchange = () => {
+  saved.voice = $('voice').checked; save();
+  if (!saved.voice) return hush();
+  voiceReady = true;
+  if (!listening()) speak('発話の開始を、声で知らせます');
+  if (!saved.bells.length) notice('🔔 知らせてほしい部屋の 🔕 も押して、🔔 にしてください。', 8000);
+};
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
