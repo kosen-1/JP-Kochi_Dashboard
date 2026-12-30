@@ -131,7 +131,7 @@
       <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で60秒以上静かだったあとに発話が始まったとき、音と表示で知らせます。「60秒静かだったあとの発話を知らせる。」のチェックを外すと、発話のたびに知らせます。「発話の開始を声で知らせる。」を入れると、声でも知らせます（Listen で聞いている間は、音と表示だけです）。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-30c）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-30d）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -160,7 +160,6 @@ const save = () => { try { localStorage.setItem('jpkochi-dash', JSON.stringify(s
 /* ---------- お知らせ音(ブラウザの制限で、最初のタップのあとに使える) ---------- */
 let audio = null;
 async function unlock() {
-  unlockVoice();
   if (!saved.bells.length) return;
   if (!audio) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // iPhoneの消音モードでも鳴らす
@@ -171,7 +170,7 @@ async function unlock() {
   showLocked();
 }
 const showLocked = () => { $('locked').hidden = !saved.bells.length || audio?.state === 'running'; };
-document.addEventListener('click', unlock);
+document.addEventListener('click', () => { unlockVoice(); unlock(); });     // 声の準備は、タップのときだけ行う
 async function beep() {
   await Promise.race([unlock(), new Promise(r => setTimeout(r, 500))]);
   if (audio?.state !== 'running') return;
