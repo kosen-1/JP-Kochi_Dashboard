@@ -134,7 +134,7 @@
       <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で60秒以上静かだったあとに発話が始まったとき、音と表示で知らせます。「60秒静かだったあとの発話を知らせる。」のチェックを外すと、発話のたびに知らせます。「発話の開始を声で知らせる（音声ガイドON）。」を入れると、声でも知らせ、🔔 を入れたときと解除したときも声で案内します（Listen で聞いている間は、音と表示だけです）。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-31d）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-31e）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -161,9 +161,13 @@ try { Object.assign(saved, JSON.parse(localStorage.getItem('jpkochi-dash') || '{
 const save = () => { try { localStorage.setItem('jpkochi-dash', JSON.stringify(saved)); } catch {} };
 
 /* ---------- お知らせ音(ブラウザの制限で、最初のタップのあとに使える) ---------- */
-let audio = null;
-async function unlock() {
+let audio = null, stuck = false, clock = -1;           // stuck: 動いていることになっているのに、音の時計が止まっている
+async function unlock(tapped) {
   if (!saved.bells.length) return;
+  if (tapped && audio && (stuck || audio.state === 'closed')) {      // 止まったままなら、タップのときに作り直す
+    audio.onstatechange = null; audio.close().catch(() => {});
+    audio = null; stuck = false; clock = -1;
+  }
   if (!audio) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // iPhoneの消音モードでも鳴らす
     audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -172,17 +176,24 @@ async function unlock() {
   if (audio.state !== 'running') await audio.resume().catch(() => {});
   showLocked();
 }
-const showLocked = () => { $('locked').hidden = !saved.bells.length || audio?.state === 'running'; };
-document.addEventListener('click', () => { unlockVoice(); unlock(); });     // 声の準備は、タップのときだけ行う
-async function beep() {
+const soundOk = () => audio?.state === 'running' && !stuck;
+const showLocked = () => { $('locked').hidden = !saved.bells.length || soundOk(); };
+setInterval(() => {                                   // ほかのアプリや受信画面の音で止められていないかを見る
+  if (document.hidden || audio?.state !== 'running') { clock = -1; return; }
+  stuck = audio.currentTime === clock; clock = audio.currentTime;
+  showLocked();
+}, 2000);
+document.addEventListener('click', () => { unlockVoice(); unlock(true); });     // 声の準備は、タップのときだけ行う
+async function beep() {                               // 鳴らせたら true
   await Promise.race([unlock(), new Promise(r => setTimeout(r, 500))]);
-  if (audio?.state !== 'running') return;
+  if (!soundOk()) return false;
   [0, .2, .4].forEach(at => {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
     o.frequency.value = 1200;
     g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .15);
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .16);
   });
+  return true;
 }
 
 /* ---------- 声のお知らせ(スマホの読み上げ機能を使う。Listen で聞いている間は読み上げない) ---------- */
@@ -368,9 +379,12 @@ function update(slug, change, isNew) {
   const gap = saved.calm ? QUIET : slug === HOME && !(old?.call && cur?.call) ? 5 : 0;
   const quiet = !old || (!old.on && now - old.last >= gap * 1000 && (saved.calm || !cur?.before));   // before があれば自動応答
   if (!isNew || !cur?.on || !quiet || !saved.bells.includes(slug)) return;
-  beep(); sayStart(slug);
+  const sound = beep();
+  sayStart(slug);
   const name = ROOMS.find(([s]) => s === slug)[1];
-  notice(`🔔 ${new Date().toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'})}　${name} で${cur.call ? ` ${cur.call} の` : ''}発話が始まりました`);
+  const text = `🔔 ${new Date().toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'})}　${name} で${cur.call ? ` ${cur.call} の` : ''}発話が始まりました`;
+  notice(text);
+  sound.then(ok => { if (!ok && $('notice').textContent === text) notice(`${text}（音が止められていて鳴らせませんでした。ここを押すと、次から鳴ります）`); });
 }
 function apply(room, isNew) {
   if (room?.protocol !== 'beacon' || !cards.has(room.identifier)) return;
