@@ -28,7 +28,10 @@
   button:active, .qso:active { filter: brightness(1.25); }
   :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .listen { background: #1d4ed8; }
+  .hearing .listen { background: #15803d; }
   .qso { background: #b45309; }
+  .talking .qso { background: #dc2626; }
+  .qsoEnd { grid-column: 1 / 3; margin-top: 6px; background: none; border: 1px solid #dc2626; font-size: 14px; font-weight: 400; }
   .bell { background: #1c1c46; border: 1px solid #2a2a5a; min-width: 44px; padding: 0; filter: grayscale(1); opacity: .65; }
   .bell[aria-pressed=true] { filter: none; opacity: 1; border-color: #fcd34d; }
 
@@ -131,7 +134,7 @@
       <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で60秒以上静かだったあとに発話が始まったとき、音と表示で知らせます。「60秒静かだったあとの発話を知らせる。」のチェックを外すと、発話のたびに知らせます。「発話の開始を声で知らせる。」を入れると、声でも知らせ、🔔 を入れたときと解除したときも声で案内します（Listen で聞いている間は、音と表示だけです）。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-31a）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-31c）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -323,15 +326,24 @@ ROOMS.forEach(([slug, name], i) => {
   showBell();
   const listen = el('button', {className: 'listen', onclick: () => openPlayer(slug, name)}, 'Listen');
   // iPhoneでは、このリンクから QSO One アプリの部屋が開く。声の回り込みを防ぐため受信は終了する
-  const qso = el('a', {className: 'qso', href: `https://qso1.net/beacon/r/${slug}`, onclick: () => stopPlayer()}, 'QSO');
+  const qso = el('a', {className: 'qso', href: `https://qso1.net/beacon/r/${slug}`, onclick: () => { stopPlayer(); setTalking(slug); }}, 'QSO');
   if (home) { listen.append(el('span', {textContent: 'ブラウザで聞く'})); qso.append(el('span', {textContent: 'アプリで交信する'})); }
+  const qsoEnd = el('button', {className: 'qsoEnd', hidden: true, onclick: () => setTalking('')}, '交信が終わったら、ここを押す');
   const count = el('small'), status = el('div', {className: 'status', textContent: '確認中…'});
   const btns = el('div', {className: 'btns'}, ...(home ? [listen, qso] : [bell, listen, qso]));
   const [logLinks, logBoxes] = home ? logParts() : [[], []];
-  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, ...(home ? [$('beaconMark').content.cloneNode(true)] : []), count, ...logLinks), ...(home ? [bell, status] : [status]), btns, ...logBoxes);
-  cards.set(slug, {card, count, status});
+  const card = el('section', {className: home ? 'card home' : 'card'}, el('h2', {}, name, ...(home ? [$('beaconMark').content.cloneNode(true)] : []), count, ...logLinks), ...(home ? [bell, status] : [status]), btns, qsoEnd, ...logBoxes);
+  cards.set(slug, {card, count, status, qsoEnd});
   $(home ? 'home' : 'cards').append(card);
 });
+
+/* ---------- QSO を押した部屋のボタンを赤にする ---------- */
+// アプリが今つながっているかは、このページからは分からない。QSO を押してから、終わりのボタンか Listen を押すまでを赤にする
+function setTalking(slug) {
+  try { sessionStorage.setItem('jpkochi-dash-qso', slug); } catch {}
+  cards.forEach((c, s) => { c.card.classList.toggle('talking', s === slug); c.qsoEnd.hidden = s !== slug; });
+}
+try { setTalking(sessionStorage.getItem('jpkochi-dash-qso') || ''); } catch {}
 
 /* ---------- 発話状況 ---------- */
 let ready = false, tgReady = false;
@@ -475,7 +487,10 @@ function settle() {
   const top = $('frame').scrollTop;
   if ($('frame').firstChild && (Math.abs(top - placed) < 3 || top === 0)) showRow();
 }
+// 受信画面を開いている部屋の Listen を緑にする
+const setHearing = slug => cards.forEach((c, s) => c.card.classList.toggle('hearing', s === slug));
 function openPlayer(slug, name) {
+  setTalking(''); setHearing(slug);
   const url = `https://qso1.net/beacon?room=${slug}`;
   $('target').textContent = name;
   const fresh = current !== slug || !$('frame').firstChild;
@@ -492,7 +507,7 @@ function openPlayer(slug, name) {
   [500, 1500, 3000].forEach(ms => setTimeout(settle, ms));
 }
 function fold(min) { $('player').classList.toggle('min', min); $('fold').textContent = min ? '広げる' : '小さくする'; }
-function stopPlayer() { $('frame').replaceChildren(); $('player').hidden = true; document.body.classList.remove('listening'); }
+function stopPlayer() { setHearing(''); $('frame').replaceChildren(); $('player').hidden = true; document.body.classList.remove('listening'); }
 $('fold').onclick = () => fold(!$('player').classList.contains('min'));
 $('stop').onclick = stopPlayer;
 
