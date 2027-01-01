@@ -134,7 +134,7 @@
       <dt>🔔<span class="arrow">&#x27A1;&#xFE0E;</span></dt><dd>🔕 を押して 🔔 にすると、その部屋で60秒以上静かだったあとに発話が始まったとき、音と表示で知らせます。「60秒静かだったあとの発話を知らせる。」のチェックを外すと、発話のたびに知らせます。「発話の開始を声で知らせる。（音声ガイドON）」を入れると、声でも知らせ、🔔 を入れたときと解除したときも声で案内します（Listen で聞いている間は、音と表示だけです）。画面を消したり、ほかのアプリに切り替えたりしている間は鳴りません。</dd>
     </dl>
   </section>
-  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 12-31f）</p>
+  <p class="note">試験運用中の非公式ページです。画面構成は <a href="https://jl1lbi.github.io/qso-one-beacon-dashboard-pro-android/" target="_blank" rel="noopener">JL1LBI さんの BD PRO</a> を参考にしました。（版 01-01a）</p>
 </main>
 
 <section id="player" aria-label="受信画面" hidden>
@@ -184,7 +184,12 @@ setInterval(() => {                                   // ほかのアプリや�
   stuck = audio.currentTime === clock; clock = audio.currentTime;
   showLocked();
 }, 2000);
-document.addEventListener('click', () => { unlockVoice(); unlock(true); });     // 声の準備は、タップのときだけ行う
+let wasLocked = false;                                // タップの前に「画面を一度タップすると…」が出ていたか
+document.addEventListener('click', () => { wasLocked = !$('locked').hidden; }, true);
+document.addEventListener('click', e => {             // 声の準備は、タップのときだけ行う
+  if (wasLocked) sayReady(e.target);
+  unlockVoice(); unlock(true);
+});
 // 予備の鳴らし方。上の仕組みが止められているときは、同じ音を音声ファイルとして再生する
 let spare = null;
 function wav(level) {                                 // 1200Hz を3回、0.6秒。level が 0 なら無音
@@ -257,6 +262,11 @@ function sayBell(slug, on) {                          // ベルを押したと�
   if (!on) { voiceReady = true; speak(text); return; }
   unlockVoice();
   voiceTimer = setTimeout(() => { if (saved.voice && !listening()) speak(text); }, 900);
+}
+function sayReady(target) {                           // 「画面を一度タップすると…」のあとのタップで案内する。ほかの案内が出るボタンと QSO では話さない
+  if (!synth || !saved.voice || listening() || target.closest('.bell, #voiceRow, .qso')) return;
+  voiceReady = true;
+  speak('音声ガイドがオンになりました');
 }
 function hush() { clearTimeout(voiceTimer); synth?.cancel(); }
 
